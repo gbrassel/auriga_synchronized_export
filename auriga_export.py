@@ -231,7 +231,9 @@ def normalise(iv: dict) -> dict:
     }
 
 def build_ics(events: list[dict]) -> str:
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    now = dt.datetime.now(dt.timezone.utc)
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    seq = int(now.timestamp() // 60)  # Augmente automatiquement à chaque run
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//auriga-export//ISAE-SUPAERO//FR", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Planning ISAE", "X-WR-TIMEZONE:Europe/Paris"]
     
     for ev in events:
@@ -257,6 +259,7 @@ def build_ics(events: list[dict]) -> str:
             f"UID:auriga-{ev['id']}@isae-supaero.fr",
             f"DTSTAMP:{stamp}",
             f"LAST-MODIFIED:{stamp}",
+            f"SEQUENCE:{seq}",
             "DTSTART:" + ev["start"].strftime("%Y%m%dT%H%M%SZ"),
             "DTEND:" + ev["end"].strftime("%Y%m%dT%H%M%SZ"),
             "SUMMARY:" + title_text,
