@@ -59,19 +59,24 @@ Pour déployer votre propre instance de ce synchroniseur, suivez ces étapes :
 5. Générez le token et **copiez-le immédiatement** (il ne sera plus jamais affiché).
 
 ### 3. Configurer le dépôt GitHub Actions
-1. Forkez ou clonez ce dépôt sur votre propre compte GitHub. Assurez-vous que les fichiers `auriga_export.py`, `.github/workflows/sync.yml` et `requirements.txt` sont présents.
+> **⚠️ IMPORTANT (Confidentialité) :** Ce dépôt modèle est destiné à être **cloné dans un dépôt GitHub privé**. Le workflow committe automatiquement l'historique de votre emploi du temps dans le dossier `logs/` : ne laissez jamais un dépôt personnel actif en **Public**.
+
+1. Clonez ou importez ce dépôt modèle dans un **dépôt privé** sur votre compte GitHub. Assurez-vous que les fichiers `auriga_export.py`, `.github/workflows/sync.yaml` et `requirements.txt` sont présents.
 2. Allez dans l'onglet **Settings** de votre dépôt > **Secrets and variables** > **Actions**.
-3. Ajoutez les 4 secrets suivants (`New repository secret`) :
+3. Ajoutez les 4 secrets obligatoires (`New repository secret`) :
    - `ISAE_USER` : Votre identifiant ISAE (ex: `prenom.nom`).
    - `ISAE_PASS` : Votre mot de passe ISAE.
    - `GIST_ID` : L'ID du Gist copié à l'étape 1.
    - `GIST_TOKEN` : Le jeton d'accès GitHub copié à l'étape 2.
+4. *(Optionnel)* Ajoutez des secrets de **notification** pour être alerté dès qu'un cours change (salle, horaire, annulation, ajout/suppression) :
+   - **Discord :** `DISCORD_WEBHOOK_URL` — URL d'un webhook Discord de votre serveur privé.
+   - **ntfy :** `NTFY_URL` — URL de votre topic (ex: `https://ntfy.sh/mon-topic-secret`), et optionnellement `NTFY_TOKEN` si le topic est protégé.
 
 ### 4. Lancer la première synchronisation
 1. Allez dans l'onglet **Actions** de votre dépôt.
 2. Sélectionnez le workflow (ex: *Auriga Outlook Sync*).
-3. Cliquez sur **Run workflow** (assurez-vous d'être sur la branche principale, ex: `main`).
-4. Attendez que le voyant passe au vert (environ 1 minute). Votre Gist est maintenant rempli avec votre emploi du temps !
+3. Cliquez sur **Run workflow** (cochez **`Forcer la mise à jour du Gist`** lors de la première migration si le Gist existe déjà).
+4. Attendez que le voyant passe au vert (environ 1 minute). Votre Gist est mis à jour et le dossier `logs/` est initialisé dans votre dépôt privé !
 
 ---
 
@@ -107,8 +112,23 @@ La fréquence de mise à jour des abonnements web est gérée par votre service 
 ## 🛠️ Dépannage et Fonctionnement
 
 ### Fréquence d'exécution
-Le script est configuré pour s'exécuter automatiquement via le planificateur (`cron`) dans le fichier `.github/workflows/sync.yml`. 
-*Note : Sur les comptes GitHub gratuits, l'heure exacte d'exécution peut glisser de quelques minutes selon la charge des serveurs.*
+Le script est configuré pour s'exécuter automatiquement via le planificateur (`cron`) dans le fichier `.github/workflows/sync.yaml`.
+*Note : Sur les comptes GitHub gratuits, l'heure exacte d'exécution peut glisser de quelques minutes selon la charge des serveurs. Le Gist n'est republié que lorsqu'une modification réelle est détectée (sauf option `force_publish`), ce qui préserve le cache HTTP (`ETag`) pour Outlook.*
+
+### Suivi des modifications et diagnostic Outlook (`logs/`)
+À chaque modification détectée sur Auriga, le workflow met à jour et committe automatiquement trois fichiers dans `logs/` (ainsi qu'un tableau récapitulatif dans l'onglet **Summary** de chaque exécution GitHub Actions) :
+
+- **`logs/changelog.md`** : journal lisible chronologique (modifications les plus récentes en haut) indiquant heure de détection, diff champ par champ (ex. changement de salle), `UID`, évolution du `SEQUENCE`, et alertes **`⚠️ Changements d'UID suspectés`** lorsqu'Auriga supprime puis recrée un cours sous un nouvel identifiant (cause fréquente de doublons dans Outlook).
+- **`logs/state.json`** : état normalisé de chaque événement (incluant son `SEQUENCE` individuel incrémenté uniquement lors d'une vraie modification, son `LAST-MODIFIED`, et un historique glissant de 14 jours des suppressions récentes).
+- **`logs/history.jsonl`** : journal structuré au format JSON Lines pour filtrage ou analyse automatisée.
+
+**Conseil pour isoler un bug Outlook :** en cas de salle non mise à jour ou de cours dédoublé, vérifiez d'abord `logs/changelog.md` pour savoir à quelle heure exacte le changement a été publié sur le Gist et si l'`UID` a changé. Vous pouvez aussi abonner temporairement un second client calendrier (Thunderbird, Apple Calendrier ou Google Agenda) à la même URL de Gist comme « calendrier témoin ».
+
+**Test en local sans effet de bord :**
+```bash
+python auriga_export.py --dry-run
+```
+Exécute la récupération, le diff et la génération locale de `auriga.ics` sans modifier `logs/`, sans publier sur le Gist et sans envoyer de notification.
 
 ### Débogage SSO (La capture d'écran)
 Si l'authentification échoue (mot de passe expiré, page ISAE en maintenance, demande de double facteur), le script génère automatiquement une capture d'écran de ce que "voit" le robot.

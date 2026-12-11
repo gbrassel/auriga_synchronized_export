@@ -1,6 +1,9 @@
 .vscode/
 *.log
 /pycache/
+__pycache__/
 *.ics
 *.png
 *.json
+!logs/
+!logs/*.json
